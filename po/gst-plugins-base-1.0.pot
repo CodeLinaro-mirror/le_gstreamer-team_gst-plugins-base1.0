@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: gst-plugins-base-1.28.9\n"
+"Project-Id-Version: gst-plugins-base-1.28.10\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-06 12:54+0000\n"
+"POT-Creation-Date: 2026-12-10 20:36+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -192,11 +192,11 @@ msgstr ""
 msgid "No URI handler implemented for \"%s\"."
 msgstr ""
 
-#: gst/playback/gsturidecodebin.c:2428 gst/playback/gsturisourcebin.c:2571
+#: gst/playback/gsturidecodebin.c:2428 gst/playback/gsturisourcebin.c:2576
 msgid "Source element can't be prepared"
 msgstr ""
 
-#: gst/playback/gsturidecodebin.c:2434 gst/playback/gsturisourcebin.c:2565
+#: gst/playback/gsturidecodebin.c:2434 gst/playback/gsturisourcebin.c:2570
 msgid "Source element is invalid."
 msgstr ""
 
@@ -205,7 +205,7 @@ msgstr ""
 msgid "Failed to create download directory '%s'."
 msgstr ""
 
-#: gst/playback/gsturisourcebin.c:2577
+#: gst/playback/gsturisourcebin.c:2582
 msgid "Source element has no pads."
 msgstr ""
 

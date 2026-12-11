@@ -1719,7 +1719,7 @@ static GstLineCache *
 chain_convert (GstVideoConverter * convert, GstLineCache * prev, gint idx)
 {
   gboolean do_gamma, do_conversion, pass_alloc = FALSE;
-  gboolean same_matrix, same_primaries, same_bits;
+  gboolean same_matrix, same_primaries, same_bits, same_ranges;
   MatrixData p1, p2;
 
   same_bits = convert->unpack_bits == convert->pack_bits;
@@ -1737,6 +1737,16 @@ chain_convert (GstVideoConverter * convert, GstLineCache * prev, gint idx)
     same_primaries =
         gst_video_color_primaries_is_equivalent (convert->in_info.
         colorimetry.primaries, convert->out_info.colorimetry.primaries);
+  }
+
+  same_ranges = TRUE;
+
+  if (convert->in_info.colorimetry.range != convert->out_info.colorimetry.range) {
+    // All other combinations are equivalent
+    if (convert->in_info.colorimetry.range == GST_VIDEO_COLOR_RANGE_16_235 ||
+        convert->out_info.colorimetry.range == GST_VIDEO_COLOR_RANGE_16_235) {
+      same_ranges = FALSE;
+    }
   }
 
   GST_LOG ("matrix %d -> %d (%d)", convert->in_info.colorimetry.matrix,
@@ -1804,7 +1814,7 @@ chain_convert (GstVideoConverter * convert, GstLineCache * prev, gint idx)
     convert->in_bits = convert->unpack_bits;
     convert->out_bits = convert->pack_bits;
 
-    if (!same_bits || !same_matrix || !same_primaries) {
+    if (!same_bits || !same_matrix || !same_primaries || !same_ranges) {
       /* no gamma, combine all conversions into 1 */
       if (convert->in_bits < convert->out_bits) {
         gint scale = 1 << (convert->out_bits - convert->in_bits);
@@ -1828,7 +1838,7 @@ chain_convert (GstVideoConverter * convert, GstLineCache * prev, gint idx)
       convert->current_bits = MAX (convert->in_bits, convert->out_bits);
 
       do_conversion = TRUE;
-      if (!same_matrix || !same_primaries) {
+      if (!same_matrix || !same_primaries || !same_ranges) {
         if (idx == 0)
           prepare_matrix (convert, &convert->convert_matrix);
       }
@@ -2200,6 +2210,7 @@ setup_borderline (GstVideoConverter * convert)
     const GstVideoFormatInfo *out_pack_finfo;
     gpointer planes[GST_VIDEO_MAX_PLANES];
     gint strides[GST_VIDEO_MAX_PLANES];
+    guint16 border_ayuv64[4] = { 0, };
 
     convert->borderline = g_malloc0 (sizeof (guint16) * width * 4);
 
@@ -2238,19 +2249,32 @@ setup_borderline (GstVideoConverter * convert)
       v = (r * cm.im[2][0] + g * cm.im[2][1] + b * cm.im[2][2] +
           cm.im[2][3]) >> SCALE;
 
-      a = CLAMP (a, 0, 255);
-      y = CLAMP (y, 0, 255);
-      u = CLAMP (u, 0, 255);
-      v = CLAMP (v, 0, 255);
+      if (convert->pack_bits == 16) {
+        a |= (a << 8);
+        border_ayuv64[0] = CLAMP (a, 0, G_MAXUINT16);
+        border_ayuv64[1] = CLAMP (y, 0, G_MAXUINT16);
+        border_ayuv64[2] = CLAMP (u, 0, G_MAXUINT16);
+        border_ayuv64[3] = CLAMP (v, 0, G_MAXUINT16);
+      } else {
+        y = CLAMP (y, 0, 255);
+        u = CLAMP (u, 0, 255);
+        v = CLAMP (v, 0, 255);
 
-      border_val = (guint32) (a | (y << 8) | (u << 16) | v << 24);
+        border_val = (guint32) (a | (y << 8) | (u << 16) | (v << 24));
+      }
     } else {
       border_val = GINT32_FROM_BE (convert->border_argb);
     }
-    if (convert->pack_bits == 8)
+    if (convert->pack_bits == 8) {
       video_orc_splat_u32 (convert->borderline, border_val, width);
-    else
+    } else if (GST_VIDEO_FORMAT_INFO_IS_YUV (out_pack_finfo)) {
+      guint64 ayuv64;
+
+      memcpy (&ayuv64, border_ayuv64, sizeof (ayuv64));
+      video_orc_splat_u64 (convert->borderline, ayuv64, width);
+    } else {
       video_orc_splat2_u64 (convert->borderline, border_val, width);
+    }
 
     /* convert pixels */
     for (i = 0; i < out_finfo->n_planes; i++) {
@@ -2880,8 +2904,8 @@ video_converter_compute_resample (GstVideoConverter * convert, gint idx)
   if (sfinfo->w_sub[2] != dfinfo->w_sub[2] ||
       sfinfo->h_sub[2] != dfinfo->h_sub[2] ||
       in_info->chroma_site != out_info->chroma_site ||
-      in_info->width != out_info->width ||
-      in_info->height != out_info->height) {
+      convert->in_width != convert->out_width ||
+      convert->in_height != convert->out_height) {
     if (GST_VIDEO_INFO_IS_INTERLACED (in_info)
         && GST_VIDEO_INFO_INTERLACE_MODE (in_info) !=
         GST_VIDEO_INTERLACE_MODE_ALTERNATE) {
@@ -8763,7 +8787,8 @@ video_converter_lookup_fastpath (GstVideoConverter * convert)
   int i;
   GstVideoFormat in_format, out_format;
   GstVideoTransferFunction in_transf, out_transf;
-  gboolean interlaced, same_matrix, same_primaries, same_size, crop, border;
+  gboolean interlaced, same_matrix, same_primaries, same_size, same_ranges,
+      crop, border;
   gboolean need_copy, need_set, need_mult;
   gint width, height;
   guint in_bpp, out_bpp;
@@ -8818,6 +8843,16 @@ video_converter_lookup_fastpath (GstVideoConverter * convert)
         out_primaries);
   }
 
+  same_ranges = TRUE;
+
+  if (convert->in_info.colorimetry.range != convert->out_info.colorimetry.range) {
+    // All other combinations are equivalent
+    if (convert->in_info.colorimetry.range == GST_VIDEO_COLOR_RANGE_16_235 ||
+        convert->out_info.colorimetry.range == GST_VIDEO_COLOR_RANGE_16_235) {
+      same_ranges = FALSE;
+    }
+  }
+
   interlaced = GST_VIDEO_INFO_IS_INTERLACED (&convert->in_info);
   interlaced |= GST_VIDEO_INFO_IS_INTERLACED (&convert->out_info);
 
@@ -8832,7 +8867,8 @@ video_converter_lookup_fastpath (GstVideoConverter * convert)
     if (transforms[i].in_format == in_format &&
         transforms[i].out_format == out_format &&
         (transforms[i].keeps_interlaced || !interlaced) &&
-        (transforms[i].needs_color_matrix || (same_matrix && same_primaries))
+        (transforms[i].needs_color_matrix || (same_matrix && same_primaries
+                && same_ranges))
         && (!transforms[i].keeps_size || same_size)
         && (transforms[i].width_align & width) == 0
         && (transforms[i].height_align & height) == 0
