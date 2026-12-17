@@ -1,3 +1,330 @@
+=== release 1.28.10 ===
+
+2026-12-10 20:36:20 +0000  Tim-Philipp Müller <tim@centricular.com>
+
+	* gst-plugins-base.doap:
+	* meson.build:
+	  Release 1.28.10
+
+2026-11-30 13:57:04 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* gst-libs/gst/rtsp/gstrtspmessage.c:
+	* tests/check/libs/rtsp.c:
+	  rtspmessage: Always NULL-terminate credential params
+	  A Digest credential with no parameters was returned with params set to NULL
+	  instead of an empty NULL-terminated array. Callers like rtspsrc iterated the
+	  array unconditionally and crashed on it.
+	  Fixes https://gitlab.freedesktop.org/gstreamer/gstreamer/-/issues/5382
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13447>
+
+2026-11-24 11:20:55 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* gst-libs/gst/sdp/gstmikey.c:
+	  mikey: Don't call memcpy() with a NULL pointer and zero length
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13444>
+
+2026-11-24 11:20:55 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* gst-libs/gst/sdp/gstmikey.c:
+	  mikey: Check that policy parameters fit into the announced length
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13444>
+
+2026-11-24 11:20:49 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* gst-libs/gst/sdp/gstmikey.c:
+	  mikey: Check parameter length before accessing its value
+	  Fixes https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5368
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13444>
+
+2026-12-09 12:51:45 +0200  Kari Kokkinen <kari.kokkinen@kempower.com>
+
+	* gst-libs/gst/gl/egl/gsteglimage.c:
+	  eglimage: fix half-width picture when importing AV12 DMABuf
+	  _drm_rgba_fourcc_from_format() returned GL formats for the AV12 planes
+	  that didn't match their DRM formats: the Y and alpha planes, imported
+	  as R8, were described as GST_GL_RG, and the UV plane, imported as RG88,
+	  as GST_GL_RED. After glcolorconvert, AV12 frames imported through
+	  glupload's DMABuf upload came out squeezed to half width with wrong
+	  colours.
+	  Describe the Y and alpha planes as GST_GL_RED and the UV plane as
+	  GST_GL_RG, matching the DRM formats.
+	  Fixes #5520
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13422>
+
+2026-12-04 18:04:28 -0500  Nicolas Dufresne <nicolas.dufresne@collabora.com>
+
+	* gst/playback/gstdecodebin3.c:
+	* tests/check/elements/decodebin3.c:
+	* tests/check/meson.build:
+	  decodebin3: Drop QoS while a new stream is pending
+	  In gapless playback, the slot input gets linked to the next stream while
+	  buffers of the previous stream are still queued in multiqueue. Upstream
+	  QoS would then reach the new demuxer with a running time of the previous
+	  stream. matroskademux would use it to skip up to the keyframe before the
+	  previous stream position, freezing the video for nearly the duration of
+	  the file.
+	  Drop QoS on the output until the new stream reaches it.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13420>
+
+2026-12-04 18:04:27 -0500  Nicolas Dufresne <nicolas.dufresne@collabora.com>
+
+	* gst/playback/gststreamsynchronizer.c:
+	* tests/check/elements/streamsynchronizer.c:
+	  streamsynchronizer: Drop QoS events from the previous group
+	  When a new group starts, buffers from the previous group may still be
+	  queued downstream. QoS for those buffers was offset with the new group
+	  base and clamped by gst_event_parse_qos(), resulting in bogus earliest
+	  time being sent to the new upstream elements.
+	  Restore the dropping of QoS from the previous group that was lost when
+	  switching to running time offset in 47445980a9 ("streamsynchronizer: set
+	  running time offset on events").
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13420>
+
+2026-11-27 16:02:34 -0500  Nicolas Dufresne <nicolas.dufresne@collabora.com>
+
+	* ext/gl/gstgldownloadelement.c:
+	* ext/gl/gstgldownloadelement.h:
+	  gldownload: Only offer linear modifiers when exporting DMABuf
+	  This patch introduce a boolean to track if are exporting DMABuf
+	  using MESA extension and limits caps to linear formats. The
+	  extension is only reliable for linear modifiers. We trigger a
+	  renegotiation whenever this boolean changes.
+	  Fixes a regression introduced in !13098 ("gldownload: Allow modifiers
+	  for direct RGBA import"), which allows non linear modifiers to be
+	  negotiated.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13339>
+
+2026-11-27 16:02:34 -0500  Nicolas Dufresne <nicolas.dufresne@collabora.com>
+
+	* ext/gl/gstgldownloadelement.c:
+	  gldownload: Request 2D texture target upstream
+	  Unless we are passthrough, gldownload cannot handle exernal
+	  target. Force the 2D target during caps negotiation. This
+	  fixes errors where gldownload would fail to map the texture.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13339>
+
+2026-10-30 17:43:57 +0100  Edward Hervey <edward@centricular.com>
+
+	* gst/subparse/gstssaparse.c:
+	* gst/subparse/gstsubparse.c:
+	* tests/check/elements/subparse.c:
+	  subparse: Avoid quadratic rescans when stripping escaped tags
+	  subrip_remove_unhandled_tags() restarted a strstr() search for the closing
+	  "&gt;" from every escaped "<". A long line of "<" without a closing tag made
+	  this quadratic. The address sanitizer's strstr() interceptor also rescans
+	  the whole remaining string on every call, which turned the 582 KB fuzzer
+	  input into a 45 second parse.
+	  Compact the text in a single pass with read and write pointers, cache the
+	  next "&gt;" position, and use g_strstr_len() with a known end so a search
+	  does not rescan the suffix. subrip_unescape_formatting() had the same
+	  strstr()-per-tag pattern and is converted the same way. The SSA parser's
+	  line-break marker loops are fixed likewise.
+	  Add a SubRip test with 200 KB of "<" and no closing tag: the fuzzer input
+	  now parses in 0.05 s instead of 45 s.
+	  oss-fuzz: 4813072133586944 (issue 578101197)
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13377>
+
+2026-12-01 14:47:46 +0100  Piotr Brzeziński <piotr@centricular.com>
+
+	* gst/audioconvert/gstaudioconvert.c:
+	* tests/check/elements/audioconvert.c:
+	  audioconvert: Accept channel-mask=0 when channel counts match
+	  fixate_channels() already handled channel-mask=0 when in_chans !=
+	  out_chans, but missed it when they match. This would result in a
+	  not-negotiated error when attempting e.g. a positioned 2ch to
+	  unpositioned 2ch conversion, despite providing a mix matrix. Accepting
+	  out_mask==0 fixes that and matches the other branch.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13303>
+
+2026-12-01 14:47:21 +0100  Piotr Brzeziński <piotr@centricular.com>
+
+	* gst-libs/gst/audio/audio-converter.c:
+	* tests/check/libs/audio.c:
+	  audioconverter: Reject positioned to unpositioned without mix-matrix
+	  GstAudioConverter only rejescted unpositioned audio without a mix-matrix
+	  if the in/out channel count was different. When it matches, it'd happily
+	  accept such a conversion but end up outputting silence. This is now
+	  rejected right away.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13303>
+
+2026-11-29 09:19:58 -0500  Xavier Claessens <xclaessens@netflix.com>
+
+	* gst/audioconvert/gstaudioconvert.c:
+	* gst/audioconvert/gstaudioconvert.h:
+	* tests/check/elements/audioconvert.c:
+	  audioconvert: Fix crash when setting mix-matrix property
+	  The streaming thread could be using this->convert while we free it when
+	  setting the mix-matrix property from application thread. Setting
+	  in-place and passthrough are also outside of the lock, so a new
+	  converter could be created inbetween.
+	  Do everything inside before_transform() instead, that vmethod is made
+	  for that.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13296>
+
+2026-11-27 16:12:56 +0100  Roman Miniailov <miniailovr@gmail.com>
+
+	* gst/playback/gsturisourcebin.c:
+	  urisourcebin: Hold parsebin's state lock while unlocking and syncing it
+	  When setup_parsebin_for_slot() is called from typefind's have-type
+	  signal, it runs on typefind's streaming thread with typefind's sink pad
+	  stream lock held. It clears parsebin's locked state and then calls
+	  gst_element_sync_state_with_parent().
+	  If the application changes the state of the bin (READY -> PAUSED)
+	  between those two calls, the bin no longer sees parsebin as locked,
+	  takes its state lock and changes its state. The typefind inside
+	  parsebin activates its sink pad in pull mode, which activates the
+	  source pad of urisourcebin's typefind in pull mode, and
+	  gst_pad_pause_task() on that typefind's sink pad then waits for the
+	  stream lock the streaming thread holds. The streaming thread, in
+	  gst_element_sync_state_with_parent(), waits for parsebin's state lock.
+	  Neither returns, and the pipeline never reaches PAUSED.
+	  Take parsebin's state lock before clearing its locked state and hold it
+	  through the sync. A state change of the bin then either still finds
+	  parsebin locked and skips it, or waits for the lock and finds parsebin
+	  already moving to the parent's state, where setting that state again is
+	  harmless. The locking order does not change:
+	  gst_element_sync_state_with_parent() already took parsebin's state lock
+	  with the urisourcebin lock held.
+	  This is the variant proposed in
+	  https://gitlab.freedesktop.org/gstreamer/gstreamer/-/issues/4472#note_3775089
+	  The state lock is a recursive mutex, so the gst_element_set_state()
+	  inside the sync takes it again without blocking.
+	  Seen with playbin3 on Android (GStreamer 1.28.8, Samsung Galaxy M55): a
+	  start right after a stop hung in about 6% of runs, and native stacks of
+	  two hung processes show the two threads described above.
+	  Fixes https://gitlab.freedesktop.org/gstreamer/gstreamer/-/issues/4472
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13267>
+
+2026-10-01 14:50:48 +0200  Mathieu Duponchelle <mathieu@centricular.com>
+
+	* gst-libs/gst/video/video-converter.c:
+	  video-converter: fix range conversion when same_matrix && same_primaries
+	  ```
+	  gst-launch-1.0 videotestsrc is-live=true num-buffers=1 pattern=white ! \
+	  video/x-raw, format=RGB, colorimetry="1:3:5:1" ! videoconvert ! \
+	  video/x-raw, format=RGB, colorimetry="2:3:5:1"
+	  ```
+	  was yielding 0xff components, even though the colorimetry of the output
+	  info was supposed to yield components in the 16-235 range.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12632>
+
+2026-11-09 12:01:47 +0900  Jian Li <jian.li@nxp.com>
+
+	* gst-libs/gst/riff/riff-read.c:
+	  riff: prevent chunk-size overflow when skipping junk
+	  GST_ROUND_UP_2() on a size above G_MAXINT can wrap to zero,
+	  causing the JUNK/JUNQ skip loop to never advance. Add the same
+	  size > G_MAXINT guard already used in gst_riff_parse_chunk().
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13186>
+
+2026-10-22 21:15:35 +0000  Michael Grzeschik <grzeschik@puzzle.ch>
+
+	* gst/videotestsrc/gstvideotestsrc.c:
+	* tests/check/elements/videotestsrc.c:
+	  videotestsrc: Reject caps that are not a subset of the template
+	  basesrc only checks the caps it fixates against the result of the
+	  peer's CAPS query. A downstream element that ignores the query filter
+	  can thus make videotestsrc accept caps it can't produce, e.g.
+	  video/x-raw(memory:DMABuf), format=DMA_DRM. As DMA_DRM has no pack
+	  function, this crashed with a NULL function call in
+	  convert_hline_generic() instead of failing negotiation.
+	  Check the caps against the pad template in set_caps() and add a test.
+	  See https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5379
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13144>
+
+2026-11-16 16:57:20 -0500  Nicolas Dufresne <nicolas.dufresne@collabora.com>
+
+	* gst-libs/gst/gl/gstglutils.c:
+	  gldownload: Allow modifiers for direct RGBA import
+	  In the case we wrap downstream DMABuf into texture, if the format is RGBA, allow
+	  wrapping textures with any non-external format that matches the base fourcc.
+	  This restores zero-copy between gldownload and vapostproc.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13142>
+
+2026-11-06 13:01:25 +0000  Tim-Philipp Müller <tim@centricular.com>
+
+	* meson.build:
+	  Back to development after 1.28.9
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13013>
+
+2026-11-12 16:13:01 -0500  Nicolas Dufresne <nicolas.dufresne@collabora.com>
+
+	* gst-libs/gst/video/video-converter.c:
+	  video: convert: Check cropped size to enable resampling
+	  Comparing the in_info/out_info is the same as converting the converter in_max*
+	  and out_max* values. As a side effect, if the input has a crop, and the output
+	  is the size of that crop, we would resample even though the input and output
+	  dimension are exactly the same.
+	  Since our resampler is lossy, this was causing JVT-AVC_V1 test vector
+	  CVFC1_Sony_C to fail once it get damaged by videoconvert. It was rendering fine
+	  with video sinks that supports crop meta.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13073>
+
+2026-11-09 14:43:49 +0900  Jian Li <jian.li@nxp.com>
+
+	* gst-libs/gst/rtsp/gstrtspconnection.c:
+	  rtsp: bound default Content-Length allocation
+	  Set the default RTSP body limit to 10 MiB and reject lengths that
+	  would overflow the trailing-NUL size. Keep explicit limit overrides.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13072>
+
+2026-11-11 12:34:14 +0900  Seungha Yang <seungha@centricular.com>
+
+	* gst-libs/gst/video/video-converter.c:
+	* tests/check/libs/video.c:
+	  video-converter: Fix high bitdepth YUV format border color
+	  Pass the 16-bit AYUV64 border components directly to pack_func
+	  Fix the regression introduced by
+	  https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12339
+	  Fixes: https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5419
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13050>
+
+2026-10-11 03:56:20 +0800  Stepan Mikhailiuk <istepancar@gmail.com>
+
+	* gst-libs/gst/gl/gstglcolorconvert.c:
+	* tests/check/libs/gstglcolorconvert.c:
+	  glcolorconvert: multiply alpha by in_bitdepth_factor for planar YUVA to planar YUVA
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13046>
+
+2026-11-04 16:31:33 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* gst-libs/gst/gl/gstglcontext.c:
+	* gst-libs/gst/gl/gstglupload.c:
+	* gst-libs/gst/video/convertframe.c:
+	* gst/playback/gstdecodebin2.c:
+	* gst/playback/gststreamsynchronizer.c:
+	  base: Use glib atomic refcounting for internal refcounts
+	  Use g_atomic_ref_count_inc()/dec() for the refcounts of sync
+	  streams, decode chains, GL upload frames, GL share groups, and video
+	  conversion sample contexts to get GLib's reference count saturation
+	  handling instead of silently wrapping around.
+	  (cherry picked from commit 362dc238f2b5b167e325f115cd9d01847e6feb80)
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13016>
+
+2026-11-04 14:46:28 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* gst-libs/gst/gl/egl/gsteglimagecache.c:
+	  eglimagecache: Use glib atomic refcounting
+	  Use g_atomic_ref_count_inc()/dec() to get GLib's reference count
+	  saturation handling instead of silently wrapping around.
+	  (cherry picked from commit 1bdba88f81ec062223402455ba813ac833496cff)
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13016>
+
+2026-11-04 14:46:05 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* gst-libs/gst/app/gstappsink.c:
+	* gst-libs/gst/app/gstappsrc.c:
+	* gst-libs/gst/video/gstvideodecoder.c:
+	* gst-libs/gst/video/gstvideoencoder.c:
+	* gst-libs/gst/video/gstvideoutils.c:
+	  video: app: Use glib atomic refcounting
+	  Use g_atomic_ref_count_inc()/dec() for GstVideoCodecFrame,
+	  GstVideoCodecState, and the app src/sink callbacks refcounts to get
+	  GLib's reference count saturation handling instead of silently
+	  wrapping around.
+	  (cherry picked from commit 46261afd71d025340dbffd44ee7760454cc5a366)
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13016>
+
 === release 1.28.9 ===
 
 2026-11-06 12:54:37 +0000  Tim-Philipp Müller <tim@centricular.com>

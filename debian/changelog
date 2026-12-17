@@ -1,3 +1,10 @@
+gst-plugins-base1.0 (1.28.10-1) unstable; urgency=medium
+
+  * New upstream version 1.28.10
+  * d/patches: refresh 0007_failing-test-compositor.patch
+
+ -- Marc Leeman <marc.leeman@gmail.com>  Fri, 11 Dec 2026 08:59:46 +0100
+
 gst-plugins-base1.0 (1.28.9-1+qcom1) forky; urgency=medium
 
   * qcom patched version for 1.28.9
